@@ -1,23 +1,7 @@
-from transformation.clean_customers import clean_customers
-from warehouse.load_dimension import create_dim_customer
-import pandas as pd
+from etl_pipeline import run_pipeline
 
+if __name__ == "__main__":
 
-customers = pd.read_csv(
-    "data/raw/olist_customers_dataset.csv"
-)
+    result = run_pipeline()
 
-
-customers = clean_customers(customers)
-
-
-dim_customer = create_dim_customer(
-    customers
-)
-
-
-print(
-    "Pipeline completed successfully"
-)
-
-print(dim_customer.head())
+    print(result.head())
