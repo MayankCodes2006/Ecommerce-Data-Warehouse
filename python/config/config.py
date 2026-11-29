@@ -1,13 +1,8 @@
+from dotenv import load_dotenv
 import os
 
-PROJECT_PATH = os.getcwd()
+load_dotenv()
 
-DATA_PATH = os.path.join(
-    PROJECT_PATH,
-    "data",
-    "raw"
-)
-
-DATABASE_NAME = "EcommerceDW"
-
-print(DATA_PATH)
+DB_SERVER = os.getenv("DB_SERVER")
+DB_NAME = os.getenv("DB_NAME")
+DB_DRIVER = os.getenv("DB_DRIVER")
