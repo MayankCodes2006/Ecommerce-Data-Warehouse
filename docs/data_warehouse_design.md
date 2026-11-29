@@ -25,3 +25,17 @@ Relationships:
 - DimCustomer
 - DimProduct
 - DimSeller
+
+## DimDate
+
+Purpose
+
+Provides calendar information for reporting.
+
+Columns
+
+- DateKey
+- Month
+- Quarter
+- Year
+- Weekday
