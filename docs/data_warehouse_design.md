@@ -39,3 +39,15 @@ Columns
 - Quarter
 - Year
 - Weekday
+
+## Reporting Layer
+
+Views Created:
+
+- vw_SalesSummary
+- vw_CustomerSummary
+- vw_ProductSummary
+- vw_SellerSummary
+
+Purpose:
+These views provide simplified datasets for Power BI dashboards.
