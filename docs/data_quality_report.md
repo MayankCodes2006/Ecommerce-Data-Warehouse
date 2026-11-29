@@ -28,3 +28,27 @@ NULL Category:
 
 Remarks:
 Need cleaning before warehouse loading.
+
+
+# Data Quality Report
+
+
+Dataset:
+olist_customers_dataset
+
+
+Checks:
+
+## NULL Check
+
+Checks missing values.
+
+
+## Duplicate Check
+
+Checks duplicate records.
+
+
+## Validation Result
+
+Pipeline continues only after successful validation.

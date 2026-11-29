@@ -5,6 +5,10 @@ from utils.logger import logger
 from transformation.clean_customers import clean_customers
 from warehouse.load_dimension import create_dim_customer
 
+from validation.data_quality import validate_dataframe
+from validation.rules import CUSTOMER_REQUIRED_COLUMNS
+
+
 
 def run_pipeline():
 
@@ -13,9 +17,9 @@ def run_pipeline():
         logger.info("========== ETL PIPELINE STARTED ==========")
 
 
-        # -------------------------
+        # =========================
         # EXTRACT
-        # -------------------------
+        # =========================
 
         logger.info("Extracting customer data...")
 
@@ -28,30 +32,41 @@ def run_pipeline():
         )
 
 
-        # -------------------------
-        # DATA VALIDATION
-        # -------------------------
+        # =========================
+        # DATA QUALITY CHECK
+        # =========================
 
-        logger.info("Checking data quality...")
-
-        if customers.empty:
-            raise ValueError("Customer dataset is empty")
+        logger.info("Running data quality checks...")
 
 
-        missing_values = customers.isnull().sum().sum()
-
-        logger.info(
-            f"Missing values found: {missing_values}"
+        validation_result = validate_dataframe(
+            customers,
+            CUSTOMER_REQUIRED_COLUMNS
         )
 
 
-        # -------------------------
+        logger.info(
+            f"Validation Result: {validation_result}"
+        )
+
+
+        if customers.empty:
+
+            raise ValueError(
+                "Customer dataset is empty"
+            )
+
+
+        # =========================
         # TRANSFORM
-        # -------------------------
+        # =========================
 
         logger.info("Cleaning customer data...")
 
-        customers = clean_customers(customers)
+
+        customers = clean_customers(
+            customers
+        )
 
 
         logger.info(
@@ -59,13 +74,16 @@ def run_pipeline():
         )
 
 
-        # -------------------------
+        # =========================
         # LOAD
-        # -------------------------
+        # =========================
 
         logger.info("Creating customer dimension...")
 
-        dim_customer = create_dim_customer(customers)
+
+        dim_customer = create_dim_customer(
+            customers
+        )
 
 
         logger.info(
@@ -73,10 +91,13 @@ def run_pipeline():
         )
 
 
-        logger.info("========== ETL PIPELINE COMPLETED ==========")
+        logger.info(
+            "========== ETL PIPELINE COMPLETED =========="
+        )
 
 
         return dim_customer
+
 
 
     except Exception as e:
