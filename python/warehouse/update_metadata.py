@@ -3,21 +3,27 @@ from datetime import datetime
 from utils.database import get_connection
 
 
+
 def update_metadata():
 
     conn = get_connection()
 
     cursor = conn.cursor()
 
-    cursor.execute("""
 
-    UPDATE warehouse.ETL_Metadata
+    cursor.execute(
+        """
 
-    SET LastLoadDate = ?
+        UPDATE warehouse.ETL_Metadata
 
-    WHERE PipelineName='CustomerPipeline'
+        SET LastLoadDate = ?
 
-    """, datetime.now())
+        WHERE PipelineName='CustomerPipeline'
+
+        """,
+        datetime.now()
+    )
+
 
     conn.commit()
 

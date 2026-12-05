@@ -1,6 +1,7 @@
 import pandas as pd
 
 from utils.logger import logger
+from utils.database import fetch_existing_customer_ids
 
 from transformation.clean_customers import clean_customers
 from warehouse.load_dimension import create_dim_customer
@@ -50,11 +51,13 @@ def run_pipeline():
         # INCREMENTAL LOAD
         # =====================================
 
-        logger.info("Checking for new customer records...")
+        logger.info("Fetching existing customer IDs...")
 
-        # Temporary list
-        # Day 22: Fetch these IDs from SQL Server
-        existing_customer_ids = []
+        existing_customer_ids = fetch_existing_customer_ids()
+
+        logger.info(
+            f"Existing customers in warehouse: {len(existing_customer_ids)}"
+        )
 
         customers = get_new_records(
             customers,
@@ -69,7 +72,7 @@ def run_pipeline():
         if customers.empty:
 
             logger.info(
-                "No new customer records found."
+                "No new customer records found. Pipeline finished."
             )
 
             return None
@@ -80,9 +83,7 @@ def run_pipeline():
 
         logger.info("Cleaning customer data...")
 
-        customers = clean_customers(
-            customers
-        )
+        customers = clean_customers(customers)
 
         logger.info(
             f"Records after cleaning: {len(customers)}"
@@ -94,9 +95,7 @@ def run_pipeline():
 
         logger.info("Creating customer dimension...")
 
-        dim_customer = create_dim_customer(
-            customers
-        )
+        dim_customer = create_dim_customer(customers)
 
         logger.info(
             f"Dimension rows created: {len(dim_customer)}"
