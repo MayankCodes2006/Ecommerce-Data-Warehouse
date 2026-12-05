@@ -95,17 +95,19 @@ def run_pipeline():
 
         logger.info("Creating customer dimension...")
 
-        dim_customer = create_dim_customer(customers)
+        rows_loaded = create_dim_customer(
+            customers
+        )
 
         logger.info(
-            f"Dimension rows created: {len(dim_customer)}"
+            f"Rows inserted into SQL Server: {rows_loaded}"
         )
 
         logger.info(
             "========== ETL PIPELINE COMPLETED =========="
         )
 
-        return dim_customer
+        return rows_loaded
 
     except Exception as e:
 

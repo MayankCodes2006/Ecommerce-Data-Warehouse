@@ -1,28 +1,82 @@
-import pandas as pd
+from utils.database import get_connection
+from utils.logger import logger
 
 
 def create_dim_customer(df):
 
-    dim_customer = df[
-        [
-            "customer_id",
-            "customer_unique_id",
-            "customer_zip_code_prefix",
-            "customer_city",
-            "customer_state"
-        ]
-    ]
+    conn = get_connection()
 
-    return dim_customer
+    cursor = conn.cursor()
 
+    inserted_rows = 0
 
-if __name__ == "__main__":
+    try:
 
-    customers = pd.read_csv(
-        "data/raw/olist_customers_dataset.csv"
-    )
+        for _, row in df.iterrows():
 
-    dim_customer = create_dim_customer(customers)
+            cursor.execute("""
 
-    print(dim_customer.head())
-    print(dim_customer.shape)
+            IF NOT EXISTS
+            (
+
+                SELECT 1
+
+                FROM warehouse.DimCustomer
+
+                WHERE customer_id=?
+
+            )
+
+            BEGIN
+
+                INSERT INTO warehouse.DimCustomer
+                (
+                    customer_id,
+                    customer_unique_id,
+                    customer_zip_code_prefix,
+                    customer_city,
+                    customer_state
+                )
+
+                VALUES
+                (
+                    ?,?,?,?,?
+                )
+
+            END
+
+            """,
+
+            row["customer_id"],
+
+            row["customer_id"],
+            row["customer_unique_id"],
+            row["customer_zip_code_prefix"],
+            row["customer_city"],
+            row["customer_state"]
+
+            )
+
+            inserted_rows += 1
+
+        conn.commit()
+
+        logger.info(
+            f"Inserted {inserted_rows} customer records."
+        )
+
+    except Exception as e:
+
+        conn.rollback()
+
+        logger.error(
+            f"Load Failed: {e}"
+        )
+
+        raise
+
+    finally:
+
+        conn.close()
+
+    return inserted_rows
