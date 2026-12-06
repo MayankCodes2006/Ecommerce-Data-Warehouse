@@ -1,9 +1,14 @@
 import pandas as pd
 
+
 from utils.logger import logger
+
 
 from transformation.clean_customers import clean_customers
 from transformation.clean_products import clean_products
+from transformation.clean_orders import clean_orders
+
+from transformation.mapping import map_customer_key
 
 
 from warehouse.load_dimension import (
@@ -12,6 +17,10 @@ from warehouse.load_dimension import (
     create_dim_product,
     load_dim_product
 )
+
+from warehouse.load_fact import load_fact_orders
+
+from warehouse.get_dimension_keys import get_customer_keys
 
 
 from validation.data_quality import validate_dataframe
@@ -27,12 +36,12 @@ def run_pipeline():
         )
 
 
-        # ==================================================
-        # CUSTOMER ETL PIPELINE
-        # ==================================================
+        # ==========================================
+        # CUSTOMER ETL
+        # ==========================================
 
         logger.info(
-            "Reading customer raw data"
+            "Reading customer data"
         )
 
 
@@ -41,81 +50,25 @@ def run_pipeline():
         )
 
 
-        logger.info(
-            f"Raw customer records: {len(customers)}"
-        )
-
-
-        # Transform
-
-        logger.info(
-            "Cleaning customer data"
-        )
-
-
         customers = clean_customers(
             customers
         )
 
 
-        logger.info(
-            f"Clean customer records: {len(customers)}"
-        )
-
-
-
-        # Validation
-
-        logger.info(
-            "Running customer validation"
-        )
-
-
-        customer_required_columns = [
-
-            "customer_id",
-            "customer_unique_id",
-            "customer_zip_code_prefix",
-            "customer_city",
-            "customer_state"
-
-        ]
-
-
         validate_dataframe(
             customers,
-            customer_required_columns
-        )
-
-
-        logger.info(
-            "Customer validation completed"
-        )
-
-
-
-        # Create Dimension
-
-        logger.info(
-            "Creating dim_customer dataframe"
+            [
+                "customer_id",
+                "customer_unique_id",
+                "customer_zip_code_prefix",
+                "customer_city",
+                "customer_state"
+            ]
         )
 
 
         dim_customer = create_dim_customer(
             customers
-        )
-
-
-        logger.info(
-            f"dim_customer records: {len(dim_customer)}"
-        )
-
-
-
-        # Load
-
-        logger.info(
-            "Loading dim_customer into warehouse"
         )
 
 
@@ -125,17 +78,17 @@ def run_pipeline():
 
 
         logger.info(
-            "dim_customer load completed"
+            "dim_customer loaded"
         )
 
 
 
-        # ==================================================
-        # PRODUCT ETL PIPELINE
-        # ==================================================
+        # ==========================================
+        # PRODUCT ETL
+        # ==========================================
 
         logger.info(
-            "Reading product raw data"
+            "Reading product data"
         )
 
 
@@ -144,52 +97,13 @@ def run_pipeline():
         )
 
 
-        logger.info(
-            f"Raw product records: {len(products)}"
-        )
-
-
-
-        # Transform
-
-        logger.info(
-            "Cleaning product data"
-        )
-
-
         products = clean_products(
             products
         )
 
 
-        logger.info(
-            f"Clean product records: {len(products)}"
-        )
-
-
-
-        # Create Dimension
-
-        logger.info(
-            "Creating dim_product dataframe"
-        )
-
-
         dim_product = create_dim_product(
             products
-        )
-
-
-        logger.info(
-            f"dim_product records: {len(dim_product)}"
-        )
-
-
-
-        # Load
-
-        logger.info(
-            "Loading dim_product into warehouse"
         )
 
 
@@ -199,7 +113,189 @@ def run_pipeline():
 
 
         logger.info(
-            "dim_product load completed"
+            "dim_product loaded"
+        )
+
+
+
+        # ==========================================
+        # ORDER ETL
+        # ==========================================
+
+
+        logger.info(
+            "Reading orders data"
+        )
+
+
+        orders = pd.read_csv(
+            "data/raw/olist_orders_dataset.csv"
+        )
+
+
+        logger.info(
+            f"Raw orders: {len(orders)}"
+        )
+
+
+        orders = clean_orders(
+            orders
+        )
+
+
+
+        # ==========================================
+        # ORDER ITEMS (PRICE + FREIGHT)
+        # ==========================================
+
+
+        logger.info(
+            "Reading order items data"
+        )
+
+
+        order_items = pd.read_csv(
+            "data/raw/olist_order_items_dataset.csv"
+        )
+
+
+        logger.info(
+            f"Order items records: {len(order_items)}"
+        )
+
+
+
+        order_amount = (
+
+            order_items
+
+            .groupby("order_id")
+
+            .agg(
+                {
+                    "price":"sum",
+                    "freight_value":"sum"
+                }
+            )
+
+            .reset_index()
+
+        )
+
+
+
+        logger.info(
+            "Order amount calculated"
+        )
+
+
+
+        # ==========================================
+        # CUSTOMER SURROGATE KEY MAPPING
+        # ==========================================
+
+
+        logger.info(
+            "Fetching customer keys"
+        )
+
+
+        customer_keys = get_customer_keys()
+
+
+
+        orders = map_customer_key(
+            orders,
+            customer_keys
+        )
+
+
+        logger.info(
+            "Customer key mapping completed"
+        )
+
+
+
+        # ==========================================
+        # MERGE ORDER AMOUNT
+        # ==========================================
+
+
+        orders = orders.merge(
+
+            order_amount,
+
+            on="order_id",
+
+            how="left"
+
+        )
+
+
+
+        orders["price"] = (
+            orders["price"]
+            .fillna(0)
+        )
+
+
+        orders["freight_value"] = (
+            orders["freight_value"]
+            .fillna(0)
+        )
+
+
+
+        # ==========================================
+        # CREATE FACT DATASET
+        # ==========================================
+
+
+        fact_orders = orders[
+
+            [
+
+                "order_id",
+
+                "customer_key",
+
+                "order_status",
+
+                "order_purchase_timestamp",
+
+                "price",
+
+                "freight_value"
+
+            ]
+
+        ]
+
+
+
+        logger.info(
+            f"Fact records: {len(fact_orders)}"
+        )
+
+
+        print(
+            fact_orders.head()
+        )
+
+
+
+        # ==========================================
+        # LOAD FACT TABLE
+        # ==========================================
+
+
+        load_fact_orders(
+            fact_orders
+        )
+
+
+        logger.info(
+            "fact_orders loaded"
         )
 
 
