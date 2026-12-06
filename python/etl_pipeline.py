@@ -1,15 +1,16 @@
 import pandas as pd
 
 from utils.logger import logger
-from utils.database import fetch_existing_customer_ids
 
 from transformation.clean_customers import clean_customers
-from warehouse.load_dimension import create_dim_customer
+
+from warehouse.load_dimension import (
+    create_dim_customer,
+    load_dim_customer
+)
 
 from validation.data_quality import validate_dataframe
-from validation.rules import CUSTOMER_REQUIRED_COLUMNS
 
-from incremental.incremental_load import get_new_records
 
 
 def run_pipeline():
@@ -18,101 +19,119 @@ def run_pipeline():
 
         logger.info("========== ETL PIPELINE STARTED ==========")
 
-        # =====================================
-        # EXTRACT
-        # =====================================
 
-        logger.info("Extracting customer data...")
+        # =========================
+        # 1. EXTRACT
+        # =========================
+
+        logger.info("Reading customer raw data")
 
         customers = pd.read_csv(
             "data/raw/olist_customers_dataset.csv"
         )
 
-        logger.info(
-            f"Customer records extracted: {len(customers)}"
-        )
-
-        # =====================================
-        # DATA QUALITY CHECK
-        # =====================================
-
-        logger.info("Running data quality checks...")
-
-        validation_result = validate_dataframe(
-            customers,
-            CUSTOMER_REQUIRED_COLUMNS
-        )
 
         logger.info(
-            f"Validation Result: {validation_result}"
+            f"Raw customer records: {len(customers)}"
         )
 
-        # =====================================
-        # INCREMENTAL LOAD
-        # =====================================
 
-        logger.info("Fetching existing customer IDs...")
+        # =========================
+        # 2. TRANSFORM
+        # =========================
 
-        existing_customer_ids = fetch_existing_customer_ids()
-
-        logger.info(
-            f"Existing customers in warehouse: {len(existing_customer_ids)}"
-        )
-
-        customers = get_new_records(
-            customers,
-            existing_customer_ids,
-            "customer_id"
-        )
-
-        logger.info(
-            f"New customer records found: {len(customers)}"
-        )
-
-        if customers.empty:
-
-            logger.info(
-                "No new customer records found. Pipeline finished."
-            )
-
-            return None
-
-        # =====================================
-        # TRANSFORM
-        # =====================================
-
-        logger.info("Cleaning customer data...")
+        logger.info("Cleaning customer data")
 
         customers = clean_customers(customers)
 
+
         logger.info(
-            f"Records after cleaning: {len(customers)}"
+            f"Clean customer records: {len(customers)}"
         )
 
-        # =====================================
-        # LOAD
-        # =====================================
 
-        logger.info("Creating customer dimension...")
+        # =========================
+        # 3. DATA VALIDATION
+        # =========================
 
-        rows_loaded = create_dim_customer(
+        logger.info("Running data validation")
+
+
+        required_columns = [
+
+            "customer_id",
+            "customer_unique_id",
+            "customer_zip_code_prefix",
+            "customer_city",
+            "customer_state"
+
+        ]
+
+
+        validate_dataframe(
+            customers,
+            required_columns
+        )
+
+
+        logger.info(
+            "Data validation completed successfully"
+        )
+
+
+        # =========================
+        # 4. CREATE DIMENSION
+        # =========================
+
+        logger.info(
+            "Creating dim_customer dataframe"
+        )
+
+
+        dim_customer = create_dim_customer(
             customers
         )
 
+
         logger.info(
-            f"Rows inserted into SQL Server: {rows_loaded}"
+            f"dim_customer records: {len(dim_customer)}"
         )
+
+
+        # =========================
+        # 5. LOAD INTO WAREHOUSE
+        # =========================
+
+        logger.info(
+            "Loading dim_customer into warehouse"
+        )
+
+
+        load_dim_customer(
+            dim_customer
+        )
+
+
+        logger.info(
+            "dim_customer load completed"
+        )
+
 
         logger.info(
             "========== ETL PIPELINE COMPLETED =========="
         )
 
-        return rows_loaded
 
     except Exception as e:
 
         logger.error(
-            f"ETL Pipeline Failed: {str(e)}"
+            f"ETL PIPELINE FAILED: {e}"
         )
 
         raise
+
+
+
+if __name__ == "__main__":
+
+    run_pipeline()

@@ -2,81 +2,45 @@ from utils.database import get_connection
 from utils.logger import logger
 
 
-def create_dim_customer(df):
+def load_dim_customer(df):
 
-    conn = get_connection()
+    connection = get_connection()
 
-    cursor = conn.cursor()
+    cursor = connection.cursor()
 
-    inserted_rows = 0
 
-    try:
+    for index,row in df.iterrows():
 
-        for _, row in df.iterrows():
-
-            cursor.execute("""
-
-            IF NOT EXISTS
-            (
-
-                SELECT 1
-
-                FROM warehouse.DimCustomer
-
-                WHERE customer_id=?
-
-            )
-
-            BEGIN
-
-                INSERT INTO warehouse.DimCustomer
-                (
-                    customer_id,
-                    customer_unique_id,
-                    customer_zip_code_prefix,
-                    customer_city,
-                    customer_state
-                )
-
-                VALUES
-                (
-                    ?,?,?,?,?
-                )
-
-            END
-
-            """,
-
-            row["customer_id"],
-
-            row["customer_id"],
-            row["customer_unique_id"],
-            row["customer_zip_code_prefix"],
-            row["customer_city"],
-            row["customer_state"]
-
-            )
-
-            inserted_rows += 1
-
-        conn.commit()
-
-        logger.info(
-            f"Inserted {inserted_rows} customer records."
+        cursor.execute(
+        """
+        INSERT INTO dim_customer
+        (
+        customer_id,
+        customer_unique_id,
+        customer_zip_code_prefix,
+        customer_city,
+        customer_state
         )
 
-    except Exception as e:
+        VALUES (?,?,?,?,?)
 
-        conn.rollback()
+        """,
 
-        logger.error(
-            f"Load Failed: {e}"
+        row.customer_id,
+        row.customer_unique_id,
+        row.customer_zip_code_prefix,
+        row.customer_city,
+        row.customer_state
+
         )
 
-        raise
 
-    finally:
+    connection.commit()
 
-        conn.close()
+    cursor.close()
+    connection.close()
 
-    return inserted_rows
+
+    logger.info(
+        "dim_customer loaded successfully"
+    )

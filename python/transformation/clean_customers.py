@@ -3,26 +3,22 @@ import pandas as pd
 
 def clean_customers(df):
 
+    # Remove duplicate customers
+    df = df.drop_duplicates()
+
+
+    # Handle missing values
+
     df["customer_city"] = (
         df["customer_city"]
-        .str.strip()
-        .str.upper()
+        .fillna("Unknown")
     )
+
 
     df["customer_state"] = (
         df["customer_state"]
-        .str.upper()
+        .fillna("Unknown")
     )
 
+
     return df
-
-
-
-customers = pd.read_csv(
-    "data/raw/olist_customers_dataset.csv"
-)
-
-
-customers = clean_customers(customers)
-
-print(customers.head())
