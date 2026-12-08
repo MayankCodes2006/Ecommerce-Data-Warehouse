@@ -311,11 +311,17 @@ def run_pipeline():
             "========== ETL PIPELINE COMPLETED =========="
         )
 
+        end_time = datetime.now()
+
+        execution_time = end_time - start_time
+
+        logger.info(
+            f"Execution Time: {execution_time}"
+        )
+
         logger.info(
             "Writing ETL metadata ..."
         )
-
-        end_time = datetime.now()
 
         insert_etl_log(
             pipeline_name="Customer_Product_Order_ETL",
@@ -340,6 +346,12 @@ def run_pipeline():
         )
 
         end_time = datetime.now()
+
+        execution_time = end_time - start_time
+
+        logger.info(
+            f"Execution Time before failure: {execution_time}"
+        )
 
         insert_etl_log(
             pipeline_name="Customer_Product_Order_ETL",
