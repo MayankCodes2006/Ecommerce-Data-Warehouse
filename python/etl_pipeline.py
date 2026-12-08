@@ -10,7 +10,7 @@ from transformation.clean_orders import clean_orders
 
 from transformation.mapping import map_customer_key
 
-
+from warehouse.incremental_loader import load_new_customers
 from warehouse.load_dimension import (
     create_dim_customer,
     load_dim_customer,
@@ -72,9 +72,9 @@ def run_pipeline():
         )
 
 
-        load_dim_customer(
-            dim_customer
-        )
+        
+
+        load_new_customers(dim_customer)
 
 
         logger.info(
