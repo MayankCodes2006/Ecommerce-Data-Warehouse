@@ -59,7 +59,7 @@ def load_new_customers(df):
                 "No new customers to insert"
             )
 
-            return
+            return 0
 
 
 
@@ -113,7 +113,7 @@ def load_new_customers(df):
             f"{len(data)} new customers inserted"
         )
 
-
+        return len(data)
 
     except Exception as e:
 

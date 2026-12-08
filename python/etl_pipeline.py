@@ -7,6 +7,7 @@ from utils.logger import logger
 from datetime import datetime
 
 from warehouse.etl_metadata import insert_etl_log
+from warehouse.scd_type1 import update_customer_dimension
 
 from transformation.clean_customers import clean_customers
 from transformation.clean_products import clean_products
@@ -84,6 +85,12 @@ def run_pipeline():
 
         logger.info(
             f"{inserted} new customers inserted"
+        )
+
+        update_customer_dimension(dim_customer)
+
+        logger.info(
+            "SCD Type 1 cusomer update completed"
         )
 
 
