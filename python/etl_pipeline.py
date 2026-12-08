@@ -4,6 +4,10 @@ import pandas as pd
 from utils.logger import logger
 
 
+from datetime import datetime
+
+from warehouse.etl_metadata import insert_etl_log
+
 from transformation.clean_customers import clean_customers
 from transformation.clean_products import clean_products
 from transformation.clean_orders import clean_orders
@@ -29,6 +33,7 @@ from validation.data_quality import validate_dataframe
 
 def run_pipeline():
 
+    start_time = datetime.now()
     try:
 
         logger.info(
@@ -74,11 +79,11 @@ def run_pipeline():
 
         
 
-        load_new_customers(dim_customer)
+        inserted = load_new_customers(dim_customer)
 
 
         logger.info(
-            "dim_customer loaded"
+            f"{inserted} new customers inserted"
         )
 
 
@@ -278,9 +283,11 @@ def run_pipeline():
         )
 
 
-        print(
-            fact_orders.head()
+        logger.info(
+            "Fact orders Preview"
         )
+
+        print(fact_orders.head())
 
 
 
@@ -304,13 +311,44 @@ def run_pipeline():
             "========== ETL PIPELINE COMPLETED =========="
         )
 
+        logger.info(
+            "Writing ETL metadata ..."
+        )
+
+        end_time = datetime.now()
+
+        insert_etl_log(
+            pipeline_name="Customer_Product_Order_ETL",
+            load_type="Incremental",
+            start_time=start_time,
+            end_time=end_time,
+            records_processed=len(fact_orders),
+            status="Success",
+            error_message=None
+        )
+
+        logger.info(
+            "ETL metadata inserted successfully"
+        )
+
 
 
     except Exception as e:
 
-
         logger.error(
             f"ETL PIPELINE FAILED: {e}"
+        )
+
+        end_time = datetime.now()
+
+        insert_etl_log(
+            pipeline_name="Customer_Product_Order_ETL",
+            load_type="Incremental",
+            start_time=start_time,
+            end_time=end_time,
+            records_processed=0,
+            status="Failed",
+            error_message=str(e)
         )
 
         raise

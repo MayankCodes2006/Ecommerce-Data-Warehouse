@@ -1,42 +1,88 @@
+import pandas as pd
+
 from utils.database import get_connection
 from utils.logger import logger
+
 
 
 def load_new_customers(df):
 
     connection = get_connection()
+
     cursor = connection.cursor()
 
-    inserted = 0
 
-    for _, row in df.iterrows():
+    try:
+
+        logger.info(
+            "Reading existing customer IDs"
+        )
+
 
         cursor.execute(
             """
-            SELECT COUNT(*)
+            SELECT customer_id
             FROM dbo.dim_customer
-            WHERE customer_id = ?
-            """,
-            row.customer_id
+            """
         )
 
-        exists = cursor.fetchone()[0]
 
-        if exists == 0:
+        existing_customers = {
+            row[0]
+            for row in cursor.fetchall()
+        }
 
-            cursor.execute(
-                """
-                INSERT INTO dbo.dim_customer
-                (
-                    customer_id,
-                    customer_unique_id,
-                    customer_zip_code_prefix,
-                    customer_city,
-                    customer_state
-                )
-                VALUES (?,?,?,?,?)
-                """,
 
+        logger.info(
+            f"Existing customers: {len(existing_customers)}"
+        )
+
+
+
+        # Filter only new customers
+
+        new_customers = df[
+            ~df["customer_id"].isin(existing_customers)
+        ]
+
+
+
+        logger.info(
+            f"New customers found: {len(new_customers)}"
+        )
+
+
+
+        if len(new_customers) == 0:
+
+            logger.info(
+                "No new customers to insert"
+            )
+
+            return
+
+
+
+        insert_query = """
+
+        INSERT INTO dbo.dim_customer
+        (
+            customer_id,
+            customer_unique_id,
+            customer_zip_code_prefix,
+            customer_city,
+            customer_state
+        )
+
+        VALUES (?,?,?,?,?)
+
+        """
+
+
+
+        data = [
+
+            (
                 row.customer_id,
                 row.customer_unique_id,
                 row.customer_zip_code_prefix,
@@ -44,13 +90,46 @@ def load_new_customers(df):
                 row.customer_state
             )
 
-            inserted += 1
+            for _, row in new_customers.iterrows()
 
-    connection.commit()
+        ]
 
-    cursor.close()
-    connection.close()
 
-    logger.info(
-        f"{inserted} new customers inserted"
-    )
+
+        cursor.fast_executemany = True
+
+
+        cursor.executemany(
+            insert_query,
+            data
+        )
+
+
+        connection.commit()
+
+
+
+        logger.info(
+            f"{len(data)} new customers inserted"
+        )
+
+
+
+    except Exception as e:
+
+
+        connection.rollback()
+
+        logger.error(
+            f"Incremental load failed: {e}"
+        )
+
+        raise
+
+
+
+    finally:
+
+        cursor.close()
+
+        connection.close()
